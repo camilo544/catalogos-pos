@@ -25,7 +25,7 @@ export async function enablePush(): Promise<void> {
   if (!key) throw new Error("Las notificaciones aún no están disponibles");
   const reg = await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toKey(key) }));
-  await get("/push/subscribe", "No se pudo activar las notificaciones", json("POST", sub.toJSON()));
+  await get("/push/subscribe", "No se pudo activar las notificaciones", json("POST", { endpoint: sub.endpoint, keys: sub.toJSON().keys }));
 }
 
 export async function disablePush(): Promise<void> {
