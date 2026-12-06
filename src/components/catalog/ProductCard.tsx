@@ -1,10 +1,11 @@
 "use client";
-import { useState, useCallback, useRef } from "react";
-import { FiCheck, FiDownload, FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi";
+import { useState, useCallback, useRef, useContext } from "react";
+import { FiCheck, FiDownload, FiShare2, FiX, FiChevronLeft, FiChevronRight } from "react-icons/fi";
 import { MdImage } from "react-icons/md";
 import Image from "next/image";
 import VariantSelector from "./VariantSelector";
 import QuantitySelector from "./QuantitySelector";
+import { ShareContext } from "./ShareProductModal";
 import { Product, Combination, CartItem } from "@/types/catalog";
 import { buildServiceMessage, getWhatsAppUrl } from "@/lib/whatsapp";
 
@@ -130,6 +131,7 @@ export default function ProductCard({
   product, isSelected, cartItems, cartItem, onToggle, onUpdateItem, onUpdateVariantItems, priceDisplay, whatsappNumber,
 }: ProductCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const onShare = useContext(ShareContext);
   const isService = product.type === "service";
   const qty = cartItem?.quantity || 0;
   const hasCombinations = (product.combinations?.length || 0) > 0;
@@ -212,6 +214,11 @@ export default function ProductCard({
         {product.imageUrl && (
           <button onClick={handleDownload} className="absolute top-3 left-3 z-10 w-9 h-9 rounded-lg border-2 border-white bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all cursor-pointer" aria-label="Descargar imagen">
             <FiDownload size={15} />
+          </button>
+        )}
+        {product.imageUrl && onShare && (
+          <button onClick={() => onShare(product.id, product.name, product.imageUrl)} className="absolute top-3 left-14 z-10 w-9 h-9 rounded-lg border-2 border-white bg-black/30 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/50 transition-all cursor-pointer" aria-label="Compartir producto">
+            <FiShare2 size={15} />
           </button>
         )}
         {isSelected && (

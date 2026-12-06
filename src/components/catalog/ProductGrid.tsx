@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import { FiShoppingBag, FiChevronUp } from "react-icons/fi";
 import { FaWhatsapp } from "react-icons/fa";
 import ProductCard from "./ProductCard";
@@ -10,11 +11,12 @@ import CatalogStickyHeader from "./CatalogStickyHeader";
 import CatalogDesktopHeader from "./CatalogDesktopHeader";
 import CatalogSearchBar from "./CatalogSearchBar";
 import MobileBanner from "./MobileBanner";
-import { createPublicCatalogOrder, generateOrderShareLink, getProductPreviewsClient, getCatalogProductIdsClient } from "@/lib/api";
+import { createPublicCatalogOrder, generateOrderShareLink, getProductPreviewsClient, getCatalogProductIdsClient, generateProductShareLink, trackCatalogView } from "@/lib/api";
 import { buildWhatsAppMessage, getWhatsAppUrl, CustomerData } from "@/lib/whatsapp";
 import CheckoutModal from "./CheckoutModal";
 import { useCatalogCart } from "@/hooks/useCatalogCart";
 import { Product, CatalogData, BodegaData, CartItem } from "@/types/catalog";
+import ShareProductModal, { ShareContext } from "./ShareProductModal";
 import ErrorToast from "@/components/ui/ErrorToast";
 
 const ITEMS_PER_LOAD = 20;
@@ -335,8 +337,7 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
       let shareUrl: string | null = null;
       try {
         const { shareId } = await generateOrderShareLink(order.id, order.orderNumber, firstImage);
-        const posUrl = process.env.NEXT_PUBLIC_POS_URL || "https://pos.flystock.com.co";
-        shareUrl = `${posUrl}/share/${shareId}`;
+        shareUrl = `${window.location.origin}/share/${shareId}`; // el rewrite de next.config lo reenvía al backend
       } catch { /* si falla el share, continuar sin él */ }
 
       const phone = catalogData?.whatsappNumber || bodega?.phone;
@@ -378,8 +379,33 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
   const logoSrc = isReseller ? null : (bodega?.logoUrl || null);
   const logoInitial = bodega?.name?.charAt(0)?.toUpperCase() || "?";
 
+  const searchParams = useSearchParams();
+  const highlightId = searchParams.get("producto");
+  useEffect(() => { trackCatalogView(shortId); }, [shortId]); // contador de visitas: invisible, no cambia el diseño
+
+  const [highlighted, setHighlighted] = useState<Product | null>(null);
+  const [shareModal, setShareModal] = useState<{ shareUrl: string; productName: string; productImage?: string } | null>(null);
+
+  // Producto compartido (?producto=<id>): se muestra arriba, antes de "También te puede interesar"
+  useEffect(() => {
+    if (!highlightId) return;
+    getProductPreviewsClient([highlightId], shortId)
+      .then((r) => setHighlighted(r.find(Boolean) ?? null))
+      .catch(() => {});
+  }, [highlightId, shortId]);
+
+  const handleShare = useCallback(async (productId: string, productName: string, productImage?: string) => {
+    try {
+      setShareModal({ shareUrl: await generateProductShareLink(shortId, productId), productName, productImage });
+    } catch {
+      setOrderError("No se pudo generar el link para compartir");
+    }
+  }, [shortId]);
+
+  const gridProducts = highlighted ? products.filter((p) => p.id !== highlighted.id) : products;
+
   return (
-    <>
+    <ShareContext.Provider value={handleShare}>
       {/* Sticky header móvil — aparece solo al hacer scroll >200px */}
       <CatalogStickyHeader
         visible={showStickyHeader}
@@ -439,18 +465,37 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
 
       {/* Grid de productos */}
       <div className="max-w-screen-xl mx-auto px-4 pb-32 mt-4">
-        {products.length === 0 && !loadingMore ? (
+        {gridProducts.length === 0 && !highlighted && !loadingMore ? (
           <div className="bg-white rounded-2xl shadow p-12 text-center mt-4">
             <FiShoppingBag className="w-12 h-12 text-gray-300 mx-auto mb-3" />
             <p className="text-gray-500 font-medium">No hay productos disponibles</p>
           </div>
         ) : (
           <>
+            {highlighted && (
+              <div className="mb-6">
+                <div className="max-w-md mx-auto">
+                  <ProductCard product={highlighted}
+                    isSelected={selectedIds.has(highlighted.id)}
+                    cartItems={cart.filter((i) => i.productId === highlighted.id)}
+                    cartItem={cart.find((i) => i.productId === highlighted.id)}
+                    onToggle={() => handleToggle(highlighted)}
+                    onUpdateItem={updateCartItem}
+                    onUpdateVariantItems={updateVariantItems}
+                    priceDisplay={priceDisplay} whatsappNumber={whatsappNumber} />
+                </div>
+                <div className="flex items-center gap-4 mt-8 mb-4 px-2">
+                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
+                  <span className="text-sm font-semibold text-gray-600 bg-gray-100 px-4 py-1.5 rounded-full">También te puede interesar</span>
+                  <div className="flex-1 h-px bg-gradient-to-r from-transparent via-gray-300 to-transparent" />
+                </div>
+              </div>
+            )}
             {/* Mobile layouts */}
             {layout === "2col" ? (
               <div className="md:hidden">
                 <MasonryGrid2Col
-                  products={products} cart={cart} selectedIds={selectedIds}
+                  products={gridProducts} cart={cart} selectedIds={selectedIds}
                   onToggle={handleToggle} onUpdateItem={updateCartItem} onUpdateVariantItems={updateVariantItems}
                   loadingMore={loadingMore} hasMore={hasMore} priceDisplay={priceDisplay} whatsappNumber={whatsappNumber}
                 />
@@ -458,19 +503,19 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
             ) : layout === "shopify" ? (
               <div className="md:hidden flex gap-2 items-start px-1">
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
-                  {products.filter((_, i) => i % 2 === 0).map((product) => (
+                  {gridProducts.filter((_, i) => i % 2 === 0).map((product) => (
                     <ProductCardSimple key={product.id} product={product} priceDisplay={priceDisplay} />
                   ))}
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-2">
-                  {products.filter((_, i) => i % 2 === 1).map((product) => (
+                  {gridProducts.filter((_, i) => i % 2 === 1).map((product) => (
                     <ProductCardSimple key={product.id} product={product} priceDisplay={priceDisplay} />
                   ))}
                 </div>
               </div>
             ) : (
               <div className="md:hidden grid gap-3 grid-cols-1">
-                {products.map((product) => (
+                {gridProducts.map((product) => (
                   <ProductCard key={product.id} product={product}
                     isSelected={selectedIds.has(product.id)}
                     cartItems={cart.filter((i) => i.productId === product.id)}
@@ -487,19 +532,19 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
             {layout === "shopify" ? (
               <div className="hidden md:flex gap-4 items-start">
                 <div className="flex-1 min-w-0 flex flex-col gap-4">
-                  {products.filter((_, i) => i % 2 === 0).map((product) => (
+                  {gridProducts.filter((_, i) => i % 2 === 0).map((product) => (
                     <ProductCardSimple key={product.id} product={product} priceDisplay={priceDisplay} />
                   ))}
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-4">
-                  {products.filter((_, i) => i % 2 === 1).map((product) => (
+                  {gridProducts.filter((_, i) => i % 2 === 1).map((product) => (
                     <ProductCardSimple key={product.id} product={product} priceDisplay={priceDisplay} />
                   ))}
                 </div>
               </div>
             ) : layout === "2col" ? (
               <div className="hidden md:grid grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                {products.map((product) => (
+                {gridProducts.map((product) => (
                   <ProductCard key={product.id} product={product}
                     isSelected={selectedIds.has(product.id)}
                     cartItems={cart.filter((i) => i.productId === product.id)}
@@ -512,7 +557,7 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
               </div>
             ) : (
               <div className="hidden md:block" style={{ columnWidth: "280px", columnGap: "16px" }}>
-                {products.map((product) => (
+                {gridProducts.map((product) => (
                   <div key={product.id} style={{ breakInside: "avoid", marginBottom: "16px" }}>
                     <ProductCard product={product}
                       isSelected={selectedIds.has(product.id)}
@@ -590,6 +635,7 @@ export default function ProductGrid({ shortId, initialProducts, allProductIds, c
       )}
       {/* Error toast — aparece sobre toda la pantalla */}
       <ErrorToast message={orderError} onDismiss={() => setOrderError(null)} />
-    </>
+    {shareModal && <ShareProductModal {...shareModal} onClose={() => setShareModal(null)} />}
+    </ShareContext.Provider>
   );
 }

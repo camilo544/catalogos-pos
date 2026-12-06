@@ -1,6 +1,6 @@
 import { CatalogIdsResponse, Product } from "@/types/catalog";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.flystock.com.co/api";
 
 export async function getCatalogProductIds(
   shortId: string
@@ -133,3 +133,34 @@ export async function generateOrderShareLink(
 }
 
 
+
+/** Link compartible de un producto dentro del catálogo (el servidor arma título/imagen/redirect). */
+export async function generateProductShareLink(shortId: string, productId: string): Promise<string> {
+  const res = await fetch(`${API_URL}/share/catalog-product`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ shortId, productId }),
+  });
+  if (!res.ok) throw new Error("Error generando link");
+  const { shareId } = await res.json();
+  return `${window.location.origin}/share/${shareId}`; // el rewrite de next.config lo reenvía al backend
+}
+
+/**
+ * Cuenta una visita única por persona, catálogo y día. El navegador guarda un id aleatorio (sin datos personales)
+ * y solo avisa al servidor la primera vez cada día, así recargar la página no suma. Nunca rompe el catálogo.
+ */
+export function trackCatalogView(shortId: string): void {
+  try {
+    if (new URLSearchParams(window.location.search).has("preview")) return;
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
+    const seenKey = `flystock_view_${shortId}`;
+    if (localStorage.getItem(seenKey) === today) return;
+    let visitorId = localStorage.getItem("flystock_vid");
+    if (!visitorId) { visitorId = crypto.randomUUID(); localStorage.setItem("flystock_vid", visitorId); }
+    localStorage.setItem(seenKey, today);
+    void fetch(`${API_URL}/public/catalog/c/${shortId}/view`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, keepalive: true, body: JSON.stringify({ visitorId }),
+    }).catch(() => undefined);
+  } catch { /* sin almacenamiento: no se cuenta */ }
+}

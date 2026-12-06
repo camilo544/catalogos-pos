@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { FormMessage, buttonClass, inputClass } from "@/components/auth/AuthShell";
+import { useFeedback } from "@/components/panel/feedback";
 import { createCatalog, searchProducts, type CatalogType, type ProductOption } from "@/lib/catalogs";
 import { getCategories, type Category } from "@/lib/products";
 
@@ -16,8 +16,8 @@ function toggle(list: string[], id: string) {
   return list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 }
 
-export default function CatalogForm() {
-  const router = useRouter();
+export default function CatalogForm({ onCreated, onDirty }: { onCreated: () => void; onDirty: (d: boolean) => void }) {
+  const { toast } = useFeedback();
   const [name, setName] = useState("");
   const [type, setType] = useState<CatalogType>("all");
   const [whatsapp, setWhatsapp] = useState("");
@@ -40,6 +40,9 @@ export default function CatalogForm() {
     return () => clearTimeout(t);
   }, [type, search]);
 
+  const dirty = !!(name || whatsapp || categoryIds.length || productIds.length);
+  useEffect(() => onDirty(dirty), [dirty, onDirty]);
+
   const valid =
     name.trim() && (type === "all" || (type === "category" ? categoryIds.length : productIds.length) > 0);
 
@@ -49,9 +52,12 @@ export default function CatalogForm() {
     setError("");
     try {
       await createCatalog({ name, type, categoryIds, productIds, whatsappNumber: whatsapp });
-      router.replace("/panel/catalogos");
+      onDirty(false);
+      toast.success("Catálogo creado");
+      onCreated();
     } catch (err) {
       setError((err as Error).message);
+      toast.error((err as Error).message);
       setSaving(false);
     }
   }
@@ -72,7 +78,7 @@ export default function CatalogForm() {
         <div className="space-y-2">
           {TYPES.map(([value, label]) => (
             <label key={value} className="flex items-center gap-2 text-sm text-gray-700">
-              <input type="radio" name="type" checked={type === value} onChange={() => setType(value)} className="accent-orange-400" />
+              <input type="radio" name="type" checked={type === value} onChange={() => setType(value)} className="accent-brand-600" />
               {label}
             </label>
           ))}
@@ -84,7 +90,7 @@ export default function CatalogForm() {
           {categories.length === 0 && <p className="text-sm text-gray-400">No tienes categorías todavía.</p>}
           {categories.map((c) => (
             <label key={c.id} className="flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" checked={categoryIds.includes(c.id)} onChange={() => setCategoryIds(toggle(categoryIds, c.id))} className="accent-orange-400" />
+              <input type="checkbox" checked={categoryIds.includes(c.id)} onChange={() => setCategoryIds(toggle(categoryIds, c.id))} className="accent-brand-600" />
               {c.name}
             </label>
           ))}
@@ -98,7 +104,7 @@ export default function CatalogForm() {
             {products.length === 0 && <p className="text-sm text-gray-400">Sin resultados.</p>}
             {products.map((p) => (
               <label key={p.id} className="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" checked={productIds.includes(p.id)} onChange={() => setProductIds(toggle(productIds, p.id))} className="accent-orange-400" />
+                <input type="checkbox" checked={productIds.includes(p.id)} onChange={() => setProductIds(toggle(productIds, p.id))} className="accent-brand-600" />
                 {p.name}
               </label>
             ))}

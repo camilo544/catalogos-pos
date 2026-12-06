@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createCategory, getCategories, type Category } from "@/lib/products";
+import { useMemo } from "react";
+import CategorySelect from "./CategorySelect";
 import { inputClass } from "@/components/auth/AuthShell";
 
 export interface InfoValues {
@@ -14,60 +14,39 @@ export interface InfoValues {
 interface Props {
   values: InfoValues;
   onChange: (v: InfoValues) => void;
+  cover?: File;
 }
 
-export default function InfoStep({ values, onChange }: Props) {
-  const [categories, setCategories] = useState<Category[] | null>(null);
-  const [newCategory, setNewCategory] = useState("");
-  const [error, setError] = useState("");
+export default function InfoStep({ values, onChange, cover }: Props) {
+  const coverUrl = useMemo(() => (cover ? URL.createObjectURL(cover) : ""), [cover]);
+  // Sin revocar el blob: en modo estricto el cleanup lo invalidaría antes de pintar la imagen (una foto, se libera al recargar).
   const set = (patch: Partial<InfoValues>) => onChange({ ...values, ...patch });
 
-  useEffect(() => {
-    getCategories().then(setCategories).catch((e) => { setCategories([]); setError(e.message); });
-  }, []);
-
-  async function addCategory() {
-    const name = newCategory.trim();
-    if (!name) return;
-    try {
-      const cat = await createCategory(name);
-      setCategories((prev) => [...(prev ?? []), cat]);
-      set({ categoryId: cat.id });
-      setNewCategory("");
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
+  const label = "block text-sm font-medium text-gray-700";
   return (
-    <div className="space-y-4">
-      <label className="block text-sm font-medium text-gray-600">Nombre
-        <input className={`${inputClass} mt-1 font-normal`} value={values.name} maxLength={120}
-          onChange={(e) => set({ name: e.target.value })} />
-      </label>
-      <label className="block text-sm font-medium text-gray-600">Descripción (opcional)
-        <textarea className={`${inputClass} mt-1 font-normal`} rows={3} value={values.description}
-          onChange={(e) => set({ description: e.target.value })} />
-      </label>
-      <label className="block text-sm font-medium text-gray-600">Precio
-        <input className={`${inputClass} mt-1 font-normal`} inputMode="numeric" placeholder="Ej.: 25000"
-          value={values.price} onChange={(e) => set({ price: e.target.value.replace(/\D/g, "") })} />
-      </label>
-      <label className="block text-sm font-medium text-gray-600">Categoría
-        <select className={`${inputClass} mt-1 font-normal`} value={values.categoryId}
-          onChange={(e) => set({ categoryId: e.target.value })} disabled={categories === null}>
-          <option value="">{categories === null ? "Cargando…" : "Selecciona una categoría"}</option>
-          {categories?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-      <div className="flex gap-2">
-        <input className={inputClass} placeholder="Nueva categoría" value={newCategory}
-          onChange={(e) => setNewCategory(e.target.value)} />
-        <button type="button" onClick={addCategory}
-          className="shrink-0 rounded-lg border border-orange-400 px-3 text-sm font-medium text-orange-500 hover:bg-orange-50">Crear</button>
+    <div>
+      <div className="mb-5 flex items-center gap-3">
+        {coverUrl && (
+          // eslint-disable-next-line @next/next/no-img-element -- vista previa local (blob:)
+          <img src={coverUrl} alt="Portada" className="h-14 w-14 rounded-lg border border-gray-200 object-cover" />
+        )}
+        <h2 className="font-semibold text-ink">Datos del producto</h2>
       </div>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className={`${label} sm:col-span-2`}>Nombre
+          <input className={`${inputClass} mt-1 font-normal`} value={values.name} maxLength={120}
+            onChange={(e) => set({ name: e.target.value })} />
+        </label>
+        <label className={label}>Precio
+          <input className={`${inputClass} mt-1 font-normal`} inputMode="numeric" placeholder="Ej.: 25000"
+            value={values.price} onChange={(e) => set({ price: e.target.value.replace(/\D/g, "") })} />
+        </label>
+        <CategorySelect value={values.categoryId} onChange={(id) => set({ categoryId: id })} />
+        <label className={`${label} sm:col-span-2`}>Descripción <span className="font-normal text-gray-500">(opcional)</span>
+          <textarea className={`${inputClass} mt-1 font-normal`} rows={3} value={values.description}
+            onChange={(e) => set({ description: e.target.value })} />
+        </label>
+      </div>
     </div>
   );
 }

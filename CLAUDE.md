@@ -43,11 +43,11 @@ Lo único permitido como adición visual nueva: skeleton loaders en estados de c
 
 ## Lo que este proyecto NO debe hacer
 
-- No implementar autenticación ni manejo de sesión **en el catálogo público** (`/[shortId]`). El panel (`/login`, `/recuperar`, `/panel/*`) sí usa Firebase (proyecto `flystockapp`) y valida el plan con `POST /users/owners/login?app=catalogs`; Firebase no debe cargarse en la ruta pública.
+- No implementar autenticación ni manejo de sesión **en el catálogo público** (`/[shortId]`). El panel (`/iniciar`, `/inicio`, `/productos`, `/catalogos`, etc.; sin recuperación de contraseña: la restablece el administrador de Flystock) sí usa Firebase (proyecto `flystockapp`) y valida el plan con `POST /users/owners/login?app=catalogs`; Firebase no debe cargarse en la ruta pública.
 - No incluir ninguna pantalla o lógica del POS interno (facturación, inventario, gestión de pedidos, dashboard admin).
 - No modificar el backend de Flystock — este proyecto es estrictamente un consumidor de los endpoints ya existentes.
 - No introducir dependencias de pago (sin CDN de imágenes de pago, sin servicios de transformación de imágenes de terceros) salvo que se apruebe explícitamente.
-- **No implementar vista de orden/pedido** — ver/trackear un pedido después de creado es responsabilidad del POS (pos.flystock.com.co). Este proyecto solo crea la orden y genera el share link; la visualización posterior no vive aquí.
+- **No implementar la vista pública del pedido** (la página que ve el comprador después de crear la orden): sigue siendo responsabilidad del POS (pos.flystock.com.co). La gestión de órdenes del administrador (lista, estados, etiquetas, edición, orden manual, PDF) sí vive aquí, en el panel `/ordenes`.
 
 ## Endpoints disponibles
 

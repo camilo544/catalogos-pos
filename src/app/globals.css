@@ -94,3 +94,40 @@ body {
 .catalog-select option {
   color: var(--color-card-input-text);
 }
+
+/* ── Panel del propietario (no afecta al catálogo público) ── */
+@theme {
+  --color-ink: #001634;
+  --color-ink-2: #0a2347;
+  --color-brand-50: #eef4fc;
+  --color-brand-100: #d6e4f7;
+  --color-brand-500: #3370c4;
+  --color-brand-600: #004aad;
+  --color-brand-700: #003b8a;
+  --color-aqua: #5de0e6;
+  --color-panel: #f4f6fa;
+}
+.panel-ui ::selection { background: #d6e4f7; color: #001634; }
+.panel-ui :focus-visible { outline: 2px solid #004aad; outline-offset: 2px; }
+.panel-ui { font-family: var(--font-poppins), system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Landing: una sola entrada, desde un estado ya visible */
+@keyframes rise { from { opacity: 0.4; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } }
+
+/* Loader de Flystock (cajas que se apilan), solo panel */
+@keyframes flystock-seq-fade { 0%, 100% { opacity: 0; } 45% { opacity: 1; } }
+@keyframes flystock-text-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.flystock-box-1 { animation: flystock-seq-fade 2.1s ease-in-out infinite; }
+.flystock-box-2 { animation: flystock-seq-fade 2.1s ease-in-out infinite 0.25s; }
+.flystock-box-3 { animation: flystock-seq-fade 2.1s ease-in-out infinite 0.5s; }
+.flystock-text-pulse { animation: flystock-text-pulse 2.1s ease-in-out infinite; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.toast-in { animation: toast-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .flystock-box-1, .flystock-box-2, .flystock-box-3, .flystock-text-pulse, .toast-in { animation: none; opacity: 1; }
+}

@@ -4,7 +4,10 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { auth } from "@/lib/firebase";
-import { authErrorMessage, fetchOwner, type Owner } from "@/lib/auth";
+import FlystockLoader from "@/components/ui/FlystockLoader";
+import ChangeTemporaryPassword from "./ChangeTemporaryPassword";
+import { authErrorMessage, fetchOwner, getSessionId, type Owner } from "@/lib/auth";
+import { registerSession } from "@/lib/sessions";
 
 type State =
   | { status: "loading" }
@@ -17,25 +20,28 @@ export const useOwner = () => {
   return owner;
 };
 
-/** Guard del panel: sin sesión → /login; sin plan de Catálogos → /login con mensaje. */
+/** Guard del panel: sin sesión → /iniciar; sin plan de Catálogos → /iniciar con mensaje. */
 export default function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ status: "loading" });
 
   useEffect(() => {
     return onAuthStateChanged(auth, async (user) => {
-      if (!user) return router.replace("/login");
+      if (!user) return router.replace("/iniciar");
       try {
-        setState({ status: "in", owner: await fetchOwner(user) });
+        const owner = await fetchOwner(user);
+        if (!getSessionId() && !owner.isTemporaryPassword) await registerSession().catch(() => {}); // sin la migración en el backend, el panel funciona igual
+        setState({ status: "in", owner });
       } catch (err) {
         await signOut(auth);
-        router.replace(`/login?error=${encodeURIComponent(authErrorMessage(err))}`);
+        router.replace(`/iniciar?error=${encodeURIComponent(authErrorMessage(err))}`);
       }
     });
   }, [router]);
 
   if (state.status === "loading") {
-    return <div className="flex min-h-screen items-center justify-center text-sm text-gray-400">Cargando…</div>;
+    return <FlystockLoader variant="full" />;
   }
+  if (state.owner.isTemporaryPassword) return <ChangeTemporaryPassword owner={state.owner} />;
   return <OwnerContext.Provider value={state.owner}>{children}</OwnerContext.Provider>;
 }
