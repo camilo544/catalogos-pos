@@ -31,7 +31,7 @@ export default function SessionsList({ refreshKey = 0 }: { refreshKey?: number }
             <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
               <div className="min-w-0">
                 <p className="font-medium text-ink">{s.device}{s.current && <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs text-brand-700">Este dispositivo</span>}</p>
-                <p className="truncate text-xs text-gray-600">{s.app === "pos" ? "Flystock POS" : "Catálogos"} · {s.location ?? "Ubicación desconocida"} · Última actividad {when(s.lastSeenAt)}</p>
+                <p className="truncate text-xs text-gray-600">{s.app === "pos" ? "Flystock POS" : s.app === "shop" ? "Flystock Shop" : "Catálogos"} · {s.location ?? "Ubicación desconocida"} · Última actividad {when(s.lastSeenAt)}</p>
               </div>
               {!s.current && <button onClick={() => close(s)} className="shrink-0 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Cerrar</button>}
             </li>

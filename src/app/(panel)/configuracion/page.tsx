@@ -12,7 +12,7 @@ const tabs = [
   { id: "marca", label: "Logo y banner" },
   { id: "info", label: "Información" },
   { id: "avisos", label: "Notificaciones y app" },
-  { id: "cuenta", label: "Cuenta" },
+  { id: "cuenta", label: "Seguridad" },
 ] as const;
 
 export default function ConfiguracionPage() {

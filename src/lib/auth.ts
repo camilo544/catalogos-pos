@@ -1,7 +1,7 @@
 import type { User } from "firebase/auth";
 import { auth } from "./firebase";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.flystock.com.co/api";
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || "https://api.flystock.com.co/api";
 
 export interface Owner {
   id: string;

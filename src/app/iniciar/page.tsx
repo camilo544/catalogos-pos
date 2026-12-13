@@ -2,17 +2,20 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, type MultiFactorError } from "firebase/auth";
 import { auth } from "@/lib/firebase";
 import { authErrorMessage, clearSessionId } from "@/lib/auth";
 import { AuthShell, FormMessage, buttonClass, inputClass } from "@/components/auth/AuthShell";
 import PasswordInput from "@/components/auth/PasswordInput";
+import MfaCodeModal from "@/components/auth/MfaCodeModal";
+import { isMfaRequired } from "@/lib/mfa";
 
 function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [mfaError, setMfaError] = useState<MultiFactorError | null>(null);
   const params = useSearchParams();
   const [error, setError] = useState(params.get("error") ?? "");
   const changed = params.get("cambio") === "1";
@@ -26,7 +29,8 @@ function LoginForm() {
       await signInWithEmailAndPassword(auth, email.trim(), password);
       router.replace("/inicio"); // el guard del panel valida el plan contra el backend
     } catch (err) {
-      setError(authErrorMessage(err));
+      if (isMfaRequired(err)) setMfaError(err); // pide el código del 2FA
+      else setError(authErrorMessage(err));
       setLoading(false);
     }
   }
@@ -50,6 +54,14 @@ function LoginForm() {
           {loading ? "Ingresando…" : "Iniciar sesión"}
         </button>
       </form>
+      {mfaError && (
+        <MfaCodeModal
+          mfaError={mfaError}
+          credentials={{ email: email.trim(), password }}
+          onSuccess={() => router.replace("/inicio")} // el guard del panel valida el plan y registra la sesión
+          onCancel={() => setMfaError(null)}
+        />
+      )}
     </AuthShell>
   );
 }

@@ -1,7 +1,7 @@
 import { authFetch, clearSessionId, getSessionId, setSessionId } from "./auth";
 import { get } from "./panel";
 
-export interface Session { id: string; app: "pos" | "catalogs"; device: string; location: string | null; createdAt: string; lastSeenAt: string; current: boolean }
+export interface Session { id: string; app: "pos" | "catalogs" | "shop"; device: string; location: string | null; createdAt: string; lastSeenAt: string; current: boolean }
 
 export async function registerSession() {
   const s = await get<Session>("/sessions", "No se pudo registrar la sesión", { method: "POST", body: JSON.stringify({ app: "catalogs" }) });
